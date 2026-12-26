@@ -1,0 +1,32 @@
+name: Announce on Discord
+on:
+  release:
+    types: [released]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  announce:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+          SITE: https://claude.ai/artifact/Ldn64EfdsUfwGtgF2nBYas
+        run: |
+          if [ -z "$WEBHOOK" ]; then echo "The DISCORD_WEBHOOK secret is missing"; exit 1; fi
+          gh release view ${TAG:+"$TAG"} --json name,tagName,body |
+          jq --arg site "$SITE" '{
+            username: "The Bellman",
+            content: "🔔 **A new update is out.**",
+            allowed_mentions: {parse: []},
+            embeds: [{
+              title: (if (.name // "") == "" then "Caldmoor " + .tagName else .name end)[:250],
+              url: $site,
+              description: (((.body // "")[:3500]) + "\n\n**[Download it from the website](" + $site + ")**"),
+              color: 16747068
+            }]
+          }' > message.json
+          curl --fail-with-body -sS -H "Content-Type: application/json" -d @message.json "$WEBHOOK"
